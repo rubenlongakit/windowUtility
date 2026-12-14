@@ -4,6 +4,8 @@
 param(
     [string]$Process,
     [string]$TitleContains,
+    [string]$TitleRegex,
+    [string]$ClassName,
     [string]$Monitor,
     [int]$MonitorIndex = -1,
     [string]$TaskName = "ScreenPin"
@@ -13,6 +15,8 @@ $script = Join-Path $PSScriptRoot "screen_pin.py"
 $argList = "`"$script`""
 if ($Process)       { $argList += " --process `"$Process`"" }
 if ($TitleContains) { $argList += " --title-contains `"$TitleContains`"" }
+if ($TitleRegex)    { $argList += " --title-regex `"$TitleRegex`"" }
+if ($ClassName)     { $argList += " --class-name `"$ClassName`"" }
 if ($Monitor)       { $argList += " --monitor `"$Monitor`"" }
 if ($MonitorIndex -ge 0) { $argList += " --monitor-index $MonitorIndex" }
 

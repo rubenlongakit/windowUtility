@@ -7,6 +7,7 @@ Stdlib only (ctypes), Windows only.
 """
 import argparse
 import ctypes
+import re
 import time
 from ctypes import wintypes
 
@@ -63,7 +64,13 @@ def exe_name(hwnd):
         kernel32.CloseHandle(h)
 
 
-def find_windows(process, title):
+def class_name(hwnd):
+    buf = ctypes.create_unicode_buffer(256)
+    user32.GetClassNameW(hwnd, buf, 256)
+    return buf.value
+
+
+def find_windows(process, title, title_regex=None, cls=None):
     found = []
 
     def cb(hwnd, _lp):
@@ -77,6 +84,10 @@ def find_windows(process, title):
         if process and exe_name(hwnd) != process.lower():
             return True
         if title and title.lower() not in text.value.lower():
+            return True
+        if title_regex and not re.search(title_regex, text.value):
+            return True
+        if cls and class_name(hwnd).lower() != cls.lower():
             return True
         found.append(hwnd)
         return True
@@ -107,6 +118,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--process", help="exe name, e.g. app.exe")
     ap.add_argument("--title-contains")
+    ap.add_argument("--title-regex", help="regex matched against the window title")
+    ap.add_argument("--class-name", help="exact window class name")
     ap.add_argument("--monitor", help=r'device name, e.g. \\.\DISPLAY2')
     ap.add_argument("--monitor-index", type=int, help="0-based index in --list-monitors order")
     ap.add_argument("--interval", type=float, default=2.0)
@@ -117,8 +130,8 @@ def main():
         for i, (name, rect, primary) in enumerate(get_monitors()):
             print(i, name, rect, "primary" if primary else "")
         return
-    if not (a.process or a.title_contains) or (a.monitor is None and a.monitor_index is None):
-        ap.error("need --process/--title-contains and --monitor/--monitor-index")
+    if not (a.process or a.title_contains or a.title_regex or a.class_name) or (a.monitor is None and a.monitor_index is None):
+        ap.error("need --process/--title-contains/--title-regex/--class-name and --monitor/--monitor-index")
 
     while True:
         mons = get_monitors()
@@ -128,7 +141,7 @@ def main():
         elif a.monitor_index < len(mons):
             target = mons[a.monitor_index]
         if target:
-            for hwnd in find_windows(a.process, a.title_contains):
+            for hwnd in find_windows(a.process, a.title_contains, a.title_regex, a.class_name):
                 pin(hwnd, target[1])
         time.sleep(a.interval)
 
